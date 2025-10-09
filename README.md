@@ -5,3 +5,5 @@
 - uses Node JS v20
 
 Add line to check webhook works
+
+Added a picture of a cat to the images folder.
