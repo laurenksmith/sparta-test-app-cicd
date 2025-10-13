@@ -44,6 +44,14 @@
       - [💥 *Issue 5: “Could not read package.json”*](#-issue-5-could-not-read-packagejson)
       - [💥 *Issue 6: “npm ci can only install packages when your package.json and package-lock.json are in sync”*](#-issue-6-npm-ci-can-only-install-packages-when-your-packagejson-and-package-lockjson-are-in-sync)
       - [💥 *Issue 7: “Failed to connect to localhost port 3000”*](#-issue-7-failed-to-connect-to-localhost-port-3000)
+  - [Some Variations of Job 3 Script That I Attempted:](#some-variations-of-job-3-script-that-i-attempted)
+    - [1. Tick provide node](#1-tick-provide-node)
+    - [2.](#2)
+    - [3.](#3)
+    - [4.](#4)
+    - [5. tick provide Node](#5-tick-provide-node)
+    - [6. tick provide Node](#6-tick-provide-node)
+    - [7.](#7)
 
 ## Intro to CI/CD and Jenkins
 
@@ -547,3 +555,132 @@ PORT=3000 pm2 start server.js --name myapp --update-env
 **Lesson learned:** <br>
 You can define your port explicitly in the same line as your PM2 command — this can make sure the environment variable is passed correctly when PM2 launches the process.
 
+## Some Variations of Job 3 Script That I Attempted:
+
+### 1. Tick provide node
+```
+# Test SSH connection to EC2
+ssh -o StrictHostKeyChecking=no ubuntu@52-214-163-140 "echo ✅ Connected successfully to EC2"
+
+# Ensure app folder exists
+ssh -o StrictHostKeyChecking=no ubuntu@52-214-163-140 "mkdir -p /home/ubuntu/tech511-sparta-app"
+
+# Copy everything from Jenkins workspace to EC2
+scp -o StrictHostKeyChecking=no -r * ubuntu@52-214-163-140:/home/ubuntu/tech511-sparta-app/
+
+# SSH into EC2 and restart the app
+ssh -o StrictHostKeyChecking=no ubuntu@52-214-163-140 << 'EOF'
+cd /home/ubuntu/tech511-sparta-app/
+npm install --production
+pm2 restart all || pm2 start app.js --name sparta-app
+EOF
+```
+
+### 2.
+```
+scp -o StrictHostKeyChecking=no -r app ubuntu@ec2-52-214-163-140.eu-west-1.compute.amazonaws.com:~/
+ssh -o StrictHostKeyChecking=no ubuntu@ec2-52-214-163-140.eu-west-1.compute.amazonaws.com
+<<EOF
+cd app
+pm2 stop app.js || true
+pm2 start app.js
+EOF
+```
+
+### 3.
+```
+# Test SSH connection to EC2
+ssh -o StrictHostKeyChecking=no ubuntu@52-214-163-140 "echo ✅ Connected successfully to EC2"
+
+# Copy everything from Jenkins workspace to EC2
+scp -o StrictHostKeyChecking=no -r * ubuntu@52-214-163-140:/home/ubuntu/
+
+# SSH into EC2 and restart the app
+ssh -o StrictHostKeyChecking=no ubuntu@52-214-163-140 << 'EOF'
+cd /home/ubuntu/app/
+npm install --production
+pm2 restart all || pm2 start app.js --name sparta-app
+EOF
+```
+### 4.
+```
+EC2_USER=ubuntu
+EC2_HOST=ec2-52-214-163-140.eu-west-1.compute.amazonaws.com
+APP_DIR=app
+
+echo "Copying latest code to EC2..."
+scp -o StrictHostKeyChecking=no -r $APP_DIR ubuntu@$EC2_HOST:~/
+
+echo "Restarting app on EC2..."
+ssh -o StrictHostKeyChecking=no $EC2_USER@$EC2_HOST << EOF
+cd app
+npm install
+pm2 stop all
+pm2 start app.js
+EOF
+
+echo "Deployment complete!"
+```
+
+### 5. tick provide Node
+```
+#!/usr/bin/env bash
+
+EC2_USER=ubuntu
+EC2_HOST=52-214-163-140
+EC2_DIR=/home/ubuntu/app
+
+rsync -avz --delete -e "ssh -o StrictHostKeyChecking=no" app/ "$EC2_USER@$EC2_HOST:$EC2_DIR"
+
+ssh -o StrictHostKeyChecking=no "$EC2_USER@$EC2_HOST" << 'EOF'
+  cd /home/ubuntu/app
+  npm install
+  pm2 stop all || true
+  pm2 start app.js --name sparta-app
+  echo "App has successfully restarted"
+EOF
+```
+
+### 6. tick provide Node
+```
+scp -o StrictHostKeyChecking=no -r app ubuntu@ec2-52-214-163-140.eu-west-1.compute.amazonaws.com:/home/ubuntu/Sparta-app
+ssh -o StrictHostKeyChecking=no ubuntu@ec2-52-214-163-140.eu-west-1.compute.amazonaws.com << EOF
+	cd Sparta-app/app
+	npm install
+	pm2 stop app.js
+	pm2 start app.js
+EOF
+```
+
+### 7. 
+```
+#!/bin/bash
+set -xe
+
+EC2_HOST=ubuntu@52-214-163-140
+EC2_APP_DIR=/nodejs20-sparta-test-app
+
+rsync -avz -e "ssh -o StrictHostKeyChecking=no" \
+  --exclude '.git' --exclude 'node_modules' \
+  "$WORKSPACE/" "$EC2_HOST:$EC2_APP_DIR/"
+```
+```
+#!/bin/bash
+set -xe
+
+EC2_HOST=ubuntu@52-214-163-140
+
+ssh -o StrictHostKeyChecking=no $EC2_HOST << 'EOF'
+  set -xe
+  cd /nodejs20-sparta-test-app/app
+
+  # Install dependencies
+  npm install
+
+  # Restart the app with PM2
+  pm2 stop app.js || true
+  pm2 start app.js
+
+  echo "App deployed and restarted successfully with PM2!"
+EOF
+```
